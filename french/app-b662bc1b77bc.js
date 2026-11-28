@@ -37,7 +37,7 @@ function afterPick() {
 // 首屏用不上的大块数据（爬塔 Boss 题库、地图、更新记录）在公开网站上单独成文件：页面能用之后在后台下载，
 // 用户提前点到时显示“正在加载”并等它下完。单文件版（本地预览、Claude 页面）里这些内容仍直接写在页面里，LAZY_FILES 为空。
 // 打包见 quiz-site/package-french.py（它把下面这个空对象换成 {名字: 文件名}）。
-const LAZY_FILES = /*__LAZY_FILES__*/{"tourparis": "lazy-tourparis-f9ce9b7155f9.js", "dlcmaps": "lazy-dlcmaps-27aa0b4d7033.js", "changelog": "lazy-changelog-96304ea58695.js", "bossbank": "lazy-bossbank-68a8c18b69bf.js"};
+const LAZY_FILES = /*__LAZY_FILES__*/{"tourparis": "lazy-tourparis-f9ce9b7155f9.js", "dlcmaps": "lazy-dlcmaps-27aa0b4d7033.js", "changelog": "lazy-changelog-01f5b78a6898.js", "bossbank": "lazy-bossbank-68a8c18b69bf.js"};
 const lazyDone = new Set(), lazyPending = new Map();
 const lazyReady = name => !Object.hasOwn(LAZY_FILES, name) || lazyDone.has(name);
 function lazyLoad(name) {
@@ -1374,25 +1374,31 @@ function gameLedger() {
   return { coins, inv, earned, patched, owned, cards, unlocked, chests: got.filter(k => !opened.has(k)) };
 }
 const patchedDays = () => gameLedger().patched;
-// ---------- 跟着账号同步的设置：每日经验目标（goal）、难度等级（qlevel） ----------
+// ---------- 跟着账号同步的设置：每日经验目标（goal）、难度等级（qlevel）、目录里的标签勾选（tags） ----------
 // 每次修改追加一条 game 记录（kind "setting"），所有设备用最新的一条；本机记着自己用的是哪一刻的设置（fq-setting-at:<名字>）。
 // 升级前只存在本机的设置：云端还没有记录、本机又不是默认值时，补记一条（时间记成 2000 年，真正的修改总比它新），别的设备读到后跟着用。
 const SETTINGS = {
   goal: { key: "fq-goal", def: 150, ok: v => typeof GOAL_OPTS !== "undefined" && GOAL_OPTS.includes(v), get: () => xpGoal, set: v => { xpGoal = v; } },
   qlevel: { key: "fq-qlevel", def: "off", ok: v => typeof QL_MIX !== "undefined" && Object.prototype.hasOwnProperty.call(QL_MIX, v), get: () => qLevel, set: v => { qLevel = v; } },
+  // 目录里的标签勾选（标签检索、计划与复习的难度都看它）：勾选的标签、“任一 / 同时”、是否随机
+  tags: { key: "fq-tags", def: { tags: [], mode: "any", rand: false }, ser: v => JSON.stringify(v),
+    ok: v => !!v && typeof v === "object" && Array.isArray(v.tags) && v.tags.every(t => typeof t === "string") && (v.mode === "any" || v.mode === "all") && typeof v.rand === "boolean",
+    get: () => ({ tags: [...pickTags], mode: tagMode, rand: tagRandom }), set: v => { pickTags = new Set(v.tags); tagMode = v.mode; tagRandom = v.rand; } },
 };
+const settingSer = (st, v) => st.ser ? st.ser(v) : String(v);
+const settingSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const SETTING_OLD = "2000-01-01T00:00:00.000Z";
 const settingAt = name => { try { return localStorage.getItem("fq-setting-at:" + name) || ""; } catch (e) { return ""; } };
 function settingLatest(name) {
   let best = null;
-  for (const g of gameRaw) if (g && g.kind === "setting" && g.name === name && typeof g.at === "string" && (!best || g.at > best.at || g.at === best.at && String(g.value) > String(best.value))) best = g;
+  for (const g of gameRaw) if (g && g.kind === "setting" && g.name === name && typeof g.at === "string" && (!best || g.at > best.at || g.at === best.at && JSON.stringify(g.value) > JSON.stringify(best.value))) best = g;
   return best;
 }
 function settingSave(name, value) {
   const st = SETTINGS[name]; if (!st || !st.ok(value)) return;
   const at = new Date().toISOString();
   st.set(value);
-  try { localStorage.setItem(st.key, String(value)); localStorage.setItem("fq-setting-at:" + name, at); } catch (e) {}
+  try { localStorage.setItem(st.key, settingSer(st, value)); localStorage.setItem("fq-setting-at:" + name, at); } catch (e) {}
   if (gameLoaded) gameAdd({ kind: "setting", name, value, at });
 }
 function settingsApply() {
@@ -1402,10 +1408,10 @@ function settingsApply() {
     const last = settingLatest(name);
     if (last && st.ok(last.value)) {
       if (last.at > settingAt(name)) {
-        if (st.get() !== last.value) { st.set(last.value); changed = true; }
-        try { localStorage.setItem(st.key, String(last.value)); localStorage.setItem("fq-setting-at:" + name, last.at); } catch (e) {}
+        if (!settingSame(st.get(), last.value)) { st.set(last.value); changed = true; }
+        try { localStorage.setItem(st.key, settingSer(st, last.value)); localStorage.setItem("fq-setting-at:" + name, last.at); } catch (e) {}
       }
-    } else if (st.get() !== st.def && typeof dbRef !== "undefined" && dbRef) {
+    } else if (!settingSame(st.get(), st.def) && typeof dbRef !== "undefined" && dbRef) {
       // 补记的旧设置用一个很早的时间：任何一台设备上真正改过的设置都比它新；几台设备都只有旧设置时，各台按同一规则选出同一条
       const at = settingAt(name) || SETTING_OLD;
       gameRaw.push({ kind: "setting", name, value: st.get(), at });
@@ -1416,6 +1422,7 @@ function settingsApply() {
   if (changed) {
     if (typeof planRefresh === "function") setTimeout(planRefresh, 0);
     if (typeof view !== "undefined" && view === "settings" && typeof renderSettings === "function") setTimeout(renderSettings, 0);
+    if (typeof view !== "undefined" && view === "quiz" && typeof renderToc === "function") setTimeout(renderToc, 0);   // 目录里的勾选跟着更新
   }
 }
 
@@ -8909,7 +8916,16 @@ const tagSaved = (() => { try { return JSON.parse(localStorage.getItem("fq-tags"
 let pickTags = new Set(tagSaved.tags || []);
 let tagMode = tagSaved.mode === "all" ? "all" : "any";
 let tagRandom = !!tagSaved.rand;   // “随机”：打乱检索结果的顺序   // any：带任一所选标签；all：同时带所有所选标签
-const saveTags = () => { try { localStorage.setItem("fq-tags", JSON.stringify({ tags: [...pickTags], mode: tagMode, rand: tagRandom })); } catch (e) {} };
+// 勾选立刻存本机；跟账号同步的记录等勾选停下 3 秒再记一条（连着点好几个标签只记最后的样子）
+let tagSyncTimer = 0;
+const saveTags = () => {
+  const v = { tags: [...pickTags], mode: tagMode, rand: tagRandom };
+  try { localStorage.setItem("fq-tags", JSON.stringify(v)); } catch (e) {}
+  if (typeof settingSave !== "function") return;
+  clearTimeout(tagSyncTimer);
+  tagSyncTimer = setTimeout(() => { tagSyncTimer = 0; settingSave("tags", { tags: [...pickTags], mode: tagMode, rand: tagRandom }); }, 3000);
+};
+addEventListener("pagehide", () => { if (tagSyncTimer && typeof settingSave === "function") { clearTimeout(tagSyncTimer); tagSyncTimer = 0; settingSave("tags", { tags: [...pickTags], mode: tagMode, rand: tagRandom }); } });
 const ATTEMPT_TAGS = ["未做过", "已做过"];
 let attemptCache = { raw: null, length: -1, ids: new Set() };
 function attemptedIds() {
@@ -15632,7 +15648,7 @@ function beginnerGuide() {
   const body = el("div", "beginner-body");
   body.append(el("p", "sub", "先打基础，再沿关卡前进；每天学一点，逐步串起法语知识。"));
   const subjects = el("ul", "beginner-subjects");
-  [["📖", "语法", "理解句子规则"], ["🧩", "词汇", "积累常用表达"], ["✍️", "变位", "练熟动词变化"], ["🎧", "听力", "听懂日常法语"], ["💬", "口语", "仍在开发中"]].forEach(([icon, title, desc]) => {
+  [["📖", "语法", "理解句子规则"], ["🧩", "词汇", "积累常用表达"], ["✍️", "变位", "练熟动词变化"], ["🎧", "听力", "听懂日常法语"], ["💬", "口语", "跟读例句开口说"]].forEach(([icon, title, desc]) => {
     const item = el("li"), art = el("span", "beginner-icon", icon); art.setAttribute("aria-hidden", "true");
     item.append(art, el("b", null, title), el("span", "beginner-caption", desc)); subjects.append(item);
   });
@@ -15654,7 +15670,7 @@ function beginnerGuide() {
   body.append(route);
   const free = el("div", "beginner-free");
   free.append(el("b", null, "已经了解一些法语？"), el("p", null, "直接进入“做题”，按标签检索语法和听力题，针对薄弱知识点自由练习；词汇与变位也可自行选择练习内容。"));
-  body.append(free, el("p", "beginner-note", "口语板块仍在开发中，可先体验现有情景任务；更多游戏元素与玩法也在逐步开发。"));
+  body.append(free, el("p", "beginner-note", "口语板块可以跟读例句、录下自己的朗读让大家打分；更多游戏元素与玩法也在逐步开发。"));
   guide.append(body); return guide;
 }
 
