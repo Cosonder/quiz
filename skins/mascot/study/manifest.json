@@ -35184,6 +35184,14 @@
       "audioSha256": "9ee8a5739b7c6bd1c035fa666bfdb85f282e48b1e1274b244660c046ea535003"
     },
     {
+      "text": "l'épagneul",
+      "file": "words/ac67a7fa50191e49d63a.m4a",
+      "speaker": "pia",
+      "durationSeconds": 1.33,
+      "bytes": 12441,
+      "audioSha256": "56afbd9cdbc002a7b4858254ef7bc618c42fee5253f35de312abaeb38118cec9"
+    },
+    {
       "text": "la croûte",
       "file": "words/938c1cefc672e7f7df2a.m4a",
       "speaker": "ninon",
@@ -35262,6 +35270,14 @@
       "durationSeconds": 1.08,
       "bytes": 9922,
       "audioSha256": "308be39ab9c198dae3a4cbf1aafc8b10230f16120f65b6f4d3336b0de6ac6c98"
+    },
+    {
+      "text": "cacheter",
+      "file": "words/dcb4e692dd0f6df8ab2d.m4a",
+      "speaker": "lison",
+      "durationSeconds": 0.8,
+      "bytes": 7842,
+      "audioSha256": "3c78b20de51d71babf9006f236becdc40ee4b17039ee4f0a064be6b1bec9ae10"
     },
     {
       "text": "épouser",
@@ -35824,9 +35840,9 @@
       "audioSha256": "f6fb61f6f161b55377402ac583687c5dcaf9cd383c0535455d06d56fa6002a14"
     }
   ],
-  "wordCount": 1087,
-  "wordBytes": 10593755,
-  "wordPending": 2,
+  "wordCount": 1089,
+  "wordBytes": 10614038,
+  "wordPending": 0,
   "male": [
     {
       "text": "Tu prends le train de 8 heures demain ?",
