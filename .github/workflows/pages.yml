@@ -1,8 +1,5 @@
 name: Publish official Quiz website
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/pages.yml']
   workflow_dispatch:
     inputs:
       deploy:
