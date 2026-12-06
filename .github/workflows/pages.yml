@@ -27,21 +27,11 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.PRIVATE_RELEASE_READ_TOKEN }}
         run: |
           test -n "$RELEASE_TOKEN" || { echo "Private release credential is not configured."; exit 1; }
-      - name: Resolve release during the branch rename
-        id: release_ref
-        env:
-          GH_TOKEN: ${{ secrets.PRIVATE_RELEASE_READ_TOKEN }}
-        run: |
-          if ! sha=$(gh api repos/Cosonder/Claude/git/ref/heads/release/quiz-pages --jq '.object.sha' 2>/dev/null); then
-            sha=$(gh api repos/Cosonder/Claude/git/ref/heads/quiz-release --jq '.object.sha')
-          fi
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Read private published files
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: Cosonder/Claude
-          ref: ${{ steps.release_ref.outputs.sha }}
+          ref: release/quiz-pages
           token: ${{ secrets.PRIVATE_RELEASE_READ_TOKEN }}
           path: private-release
           fetch-depth: 1
