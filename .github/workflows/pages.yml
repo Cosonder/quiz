@@ -32,7 +32,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_RELEASE_READ_TOKEN }}
         run: |
-          sha=$(gh api repos/Cosonder/Claude/git/ref/heads/release/quiz-pages --jq '.object.sha' 2>/dev/null || gh api repos/Cosonder/Claude/git/ref/heads/quiz-release --jq '.object.sha')
+          if ! sha=$(gh api repos/Cosonder/Claude/git/ref/heads/release/quiz-pages --jq '.object.sha' 2>/dev/null); then
+            sha=$(gh api repos/Cosonder/Claude/git/ref/heads/quiz-release --jq '.object.sha')
+          fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Read private published files
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
